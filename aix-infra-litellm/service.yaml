@@ -1,0 +1,82 @@
+# aix-infra-litellm (dev). Applied as-is by
+#   AIPC/jenkins-ai-platform/deploy-athena-cloudrun.sh dev aix-infra-litellm
+# Day-0: bootstrap-athena.sh deploys this app first; every agent needs it.
+#
+# Access: internal ingress (VPC / internal LB only). The Cloud Run IAM check is
+# off because OpenAI-style clients send the LiteLLM key in the Authorization
+# header. The LiteLLM master/virtual key is the app-level auth.
+# Identity: sa-athena-litellm-dev, the only account with model access.
+# Database: Cloud SQL athena-litellm-pg through the built-in Cloud SQL
+# connector (unix socket). DATABASE_URL comes from secret litellm-db-password.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: aix-infra-litellm
+  labels:
+    cloud.googleapis.com/location: asia-southeast2
+    team: athena-ai
+    environment: dev
+  annotations:
+    run.googleapis.com/ingress: internal
+    run.googleapis.com/invoker-iam-disabled: "true"
+spec:
+  template:
+    metadata:
+      labels:
+        team: athena-ai
+        environment: dev
+      annotations:
+        autoscaling.knative.dev/minScale: "2"
+        autoscaling.knative.dev/maxScale: "20"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/vpc-access-connector: athena-connector
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+        run.googleapis.com/cloudsql-instances: devx-cimb-ct-poc:asia-southeast2:athena-litellm-pg
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 120
+      serviceAccountName: sa-athena-litellm-dev@devx-cimb-ct-poc.iam.gserviceaccount.com
+      containers:
+        - image: asia-southeast2-docker.pkg.dev/devx-cimb-ct-poc/athena-docker-repo/aix-infra-litellm:1.108.4-athena.1
+          ports:
+            - name: http1
+              containerPort: 4000
+          resources:
+            limits:
+              cpu: "4"
+              memory: 8Gi
+          env:
+            - name: LITELLM_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-master-key
+                  key: latest
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-db-password
+                  key: latest
+            # LiteLLM >= 1.10x: the v2 migration coordinator ignores the Cloud SQL
+            # unix socket in DATABASE_URL (?host=/cloudsql/...) and tries
+            # localhost:5432. The v1 path (prisma migrate) supports the socket.
+            - name: USE_V2_MIGRATION_RESOLVER
+              value: "false"
+            # Writable folder for the migration baseline (the image folder is
+            # read-only). Needed once when a database made by an old LiteLLM
+            # version (no migration history) is upgraded.
+            - name: LITELLM_MIGRATION_DIR
+              value: /tmp/litellm-migrations
+          startupProbe:
+            httpGet:
+              path: /health/liveliness
+              port: 4000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            # First start after an upgrade migrates the key database.
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /health/liveliness
+              port: 4000
+            periodSeconds: 30

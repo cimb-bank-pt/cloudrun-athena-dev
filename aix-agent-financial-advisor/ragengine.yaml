@@ -1,0 +1,27 @@
+# Vertex AI RAG Engine corpus for the Ofin knowledge base tool.
+#
+# Region: RAG Engine is NOT available in asia-southeast2 (API error on
+# 25 Nov 2026), so the corpus lives in asia-southeast1 (Singapore).
+# Check data-residency rules before you import customer-facing documents.
+#
+# Not deployed by deploy-athena-cloudrun.sh. Day-0 bootstrap applies it with
+# iac/vertex-rag-setup.py and writes the corpus name into service.yaml
+# (RAG_CORPUS_ID).
+apiVersion: aiplatform.googleapis.com/v1beta1
+kind: RagCorpus
+metadata:
+  name: athena-knowledge-base-dev
+  region: asia-southeast1
+spec:
+  displayName: "athena-knowledge-base-dev"
+  description: "Mutual fund prospectuses, product terms, and banking FAQs"
+  vectorDbConfig:
+    ragManagedDbConfig: {}
+  # Pack 08 says text-embedding-004. text-embedding-005 is GA in
+  # asia-southeast1 (checked 25 Nov 2026).
+  embeddingModel: publishers/google/models/text-embedding-005
+  importSources:
+    - gs://devx-cimb-ct-poc-athena-dev/rag-docs/
+  chunking:
+    chunkSize: 500
+    chunkOverlap: 50

@@ -1,0 +1,15 @@
+# Vertex AI Agent Engine (Reasoning Engine) used only as the session store
+# for VertexAiSessionService. No agent code is deployed into it.
+#
+# Not deployed by deploy-athena-cloudrun.sh. Day-0 bootstrap applies it with
+# iac/agent-engine-setup.py and writes the id into service.yaml (AGENT_ENGINE_ID).
+apiVersion: aiplatform.googleapis.com/v1beta1
+kind: ReasoningEngine
+metadata:
+  name: athena-session-service-dev
+  region: asia-southeast2
+spec:
+  displayName: "Athena Agent Platform Session Store"
+  description: "Vertex AI Agent Engine session store for aix-agent-financial-advisor (VertexAiSessionService)"
+  # Pack 08 says 30-day session TTL. Not set yet: ADK auto-created sessions
+  # carry no TTL. Add one through a session-create config if needed.
