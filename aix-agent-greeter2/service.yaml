@@ -41,7 +41,7 @@ spec:
       serviceAccountName: agt-greeter2-dev@devx-cimb-ct-poc.iam.gserviceaccount.com
       containers:
         # ':unbuilt' until the first image PR from the BUILD pipeline pins the digest.
-        - image: asia-southeast2-docker.pkg.dev/devx-cimb-ct-poc/athena-docker-repo/aix-agent-greeter2@sha256:43246c80039aa76734477e3d9ff0efb67b13b73dd19e87e01b820ac760af86b6
+        - image: asia-southeast2-docker.pkg.dev/devx-cimb-ct-poc/athena-docker-repo/aix-agent-greeter2@sha256:03c8ddd24c3cf8c4edae31348d92b373b23b750583c583a2c8cdb8f71aa89107
           ports:
             - name: http1
               containerPort: 8080
