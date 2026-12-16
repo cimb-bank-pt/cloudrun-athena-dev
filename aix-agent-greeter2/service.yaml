@@ -6,12 +6,16 @@
 # stage 8).
 #
 # Identity: agt-greeter2-dev, the agent's own account, with no model access. All
-# model calls go through aix-infra-litellm with the agent's own virtual key.
+# model calls go through ct-litellm with the agent's own virtual key.
 # Access (POC): ingress "all" with Cloud Run IAM (callers need run.invoker),
 # because there is no internal HTTPS load balancer in the test project. Target
 # (pack 04): ingress internal + default URL disabled, callers via the internal LB.
-# All egress goes through the VPC connector, so the call to aix-infra-litellm
-# (internal ingress) counts as internal traffic.
+# Network: Direct VPC egress into ct-subnet (ct-vpc), all traffic. The call to
+# ct-litellm (internal ingress) counts as internal traffic. Google APIs go through
+# Private Google Access. There is no Cloud NAT, so the agent has no internet.
+# LITELLM_LOCAL_MODEL_COST_MAP: the litellm library reads its built-in price list
+# and does not try to download it from GitHub at start.
+# Scale: min 0 (test project, no idle cost).
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
@@ -29,11 +33,11 @@ spec:
         team: athena-ai
         environment: dev
       annotations:
-        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/minScale: "0"
         autoscaling.knative.dev/maxScale: "10"
         run.googleapis.com/cpu-throttling: "true"
         run.googleapis.com/execution-environment: gen2
-        run.googleapis.com/vpc-access-connector: athena-connector
+        run.googleapis.com/network-interfaces: '[{"network":"ct-vpc","subnetwork":"ct-subnet"}]'
         run.googleapis.com/vpc-access-egress: all-traffic
     spec:
       containerConcurrency: 80
@@ -55,7 +59,9 @@ spec:
             - name: LOG_LEVEL
               value: INFO
             - name: LITELLM_BASE_URL
-              value: https://aix-infra-litellm-66036035638.asia-southeast2.run.app
+              value: https://ct-litellm-66036035638.asia-southeast2.run.app
+            - name: LITELLM_LOCAL_MODEL_COST_MAP
+              value: "True"
             - name: DEFAULT_MODEL
               value: gemini-3.5-flash-sg
             - name: PROJECT_ID
